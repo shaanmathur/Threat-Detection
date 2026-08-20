@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - AI Threat Detection</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <div class="header">
+            <h1><div class="status-indicator"></div> Antigravity Defense</h1>
+            <form action="/logout" method="post" style="margin:0;">
+                <button type="submit" class="btn" style="padding: 0.5rem 1rem; width: auto; background: rgba(255,255,255,0.1);">Logout</button>
+            </form>
+        </div>
+
+        <div class="glass-panel video-grid">
+            <div class="video-card">
+                <!-- We stream from local camera quietly -->
+                <video id="localVideo" autoplay playsinline muted style="display:none;"></video>
+                <canvas id="canvas" style="display:none;"></canvas>
+                
+                <!-- We show the AI annotated result -->
+                <img id="processedStream" src="" alt="Awaiting Video Stream..." style="max-height: 60vh; object-fit: contain;" />
+                
+                <div class="overlay" id="statusOverlay">
+                    <span class="status-indicator"></span> System Active
+                </div>
+            </div>
+        </div>
+
+        <div class="glass-panel logs">
+            <h3>System Logs</h3>
+            <div id="logContainer">
+                <div class="log-entry">System initialized. Awaiting video frames.</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('localVideo');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const processedStream = document.getElementById('processedStream');
+        const logContainer = document.getElementById('logContainer');
+        const statusOverlay = document.getElementById('statusOverlay');
+        
+        let ws;
+        let isWaitingForResponse = false;
+
+        function addLog(message, isAlert=false) {
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${isAlert ? 'alert' : ''}`;
+            const time = new Date().toLocaleTimeString();
+            entry.textContent = `[${time}] ${message}`;
+            logContainer.prepend(entry);
+        }
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+                video.srcObject = stream;
+                
+                // Initialize WebSocket
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                ws = new WebSocket(`${protocol}//${window.location.host}/ws/video`);
+                
+                ws.onopen = () => {
+                    addLog("WebSocket connection established. Streaming frames.");
+                    sendFrames();
+                };
+
+                ws.onmessage = (event) => {
+                    isWaitingForResponse = false;
+                    // Receive the processed frame and metadata
+                    const data = JSON.parse(event.data);
+                    processedStream.src = "data:image/jpeg;base64," + data.image;
+                    
+                    if (data.alert) {
+                        addLog(`THREAT DETECTED: ${data.message}`, true);
+                        statusOverlay.className = "overlay alert";
+                        statusOverlay.innerHTML = `🚨 THREAT: ${data.message} 🚨`;
+                        setTimeout(() => {
+                            statusOverlay.className = "overlay";
+                            statusOverlay.innerHTML = `<span class="status-indicator"></span> System Active`;
+                        }, 3000);
+                    }
+                };
+
+                ws.onclose = () => {
+                    addLog("WebSocket connection closed. Retrying in 5 seconds...");
+                    setTimeout(startCamera, 5000);
+                };
+
+            } catch (err) {
+                addLog(`Error accessing camera: ${err.message}`, true);
+                console.error(err);
+            }
+        }
+
+        function sendFrames() {
+            if (ws.readyState === WebSocket.OPEN && !isWaitingForResponse) {
+                canvas.width = video.videoWidth || 640;
+                canvas.height = video.videoHeight || 480;
+                
+                if (canvas.width > 0) {
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    // Use a lower quality for faster transmission
+                    const base64Data = canvas.toDataURL('image/jpeg', 0.5).split(',')[1];
+                    isWaitingForResponse = true;
+                    ws.send(base64Data);
+                }
+            }
+            // Check frequently, but won't send until the server replies
+            setTimeout(sendFrames, 30);
+        }
+
+        // Start everything
+        video.addEventListener('loadeddata', () => {
+            console.log("Camera feed active");
+        });
+        startCamera();
+    </script>
+</body>
+</html>

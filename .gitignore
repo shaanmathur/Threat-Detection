@@ -1,0 +1,16 @@
+# Virtual Environments
+venv/
+env/
+__pycache__/
+*.pyc
+
+# Environment Variables (CRITICAL: Do not leak your email password!)
+.env
+
+# Large AI Models (GitHub blocks files >100MB)
+*.pt
+
+# Temp Images
+*.jpg
+*.png
+.DS_Store

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Secure Login - AI Threat Detection</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="glass-panel login-container">
+        <h1>Antigravity Defense</h1>
+        <p>AI-Powered Threat Detection System</p>
+        
+        {% if error %}
+        <div class="error">{{ error }}</div>
+        {% endif %}
+
+        <form action="/login" method="post">
+            <div class="input-group">
+                <label for="username">Operator ID</label>
+                <input type="text" id="username" name="username" required autocomplete="off">
+            </div>
+            <div class="input-group">
+                <label for="password">Passcode</label>
+                <input type="password" id="password" name="password" required>
+            </div>
+            <button type="submit" class="btn">INITIALIZE SYSTEM</button>
+        </form>
+    </div>
+</body>
+</html>
